@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aurora-kost-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aurora_kost
+      POSTGRES_USER: aurora_admin
+      POSTGRES_PASSWORD: aurora_secret_password
+      TZ: Asia/Jakarta
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aurora_admin -d aurora_kost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: aurora-kost-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TZ: Asia/Jakarta
+      DATABASE_URL: postgresql://aurora_admin:aurora_secret_password@postgres:5432/aurora_kost
+      JWT_ACCESS_SECRET: change-this-access-secret-in-production-min-32-chars
+      JWT_REFRESH_SECRET: change-this-refresh-secret-in-production-min-32-chars
+      STORAGE_DIR: /app/storage
+      CORS_ORIGIN: "*"
+    ports:
+      - "3000:3000"
+    volumes:
+      - backend_storage:/app/storage
+
+volumes:
+  postgres_data:
+  backend_storage:
